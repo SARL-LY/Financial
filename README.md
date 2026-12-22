@@ -91,6 +91,7 @@ financial/
 
 1. Create a Supabase project.
 2. Run `supabase/schema.sql` in the SQL editor or with the Supabase CLI.
+   - Existing projects upgrading to module permissions: also run `supabase/migrations/20261105000000_user_permissions.sql`.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`.
 4. Deploy the `delete-user` Edge Function (used by the admin panel to permanently delete users):
    ```bash

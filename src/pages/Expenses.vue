@@ -6,10 +6,12 @@ import TransactionTable from '@/components/transactions/TransactionTable.vue'
 import TransactionModal from '@/components/transactions/TransactionModal.vue'
 import TableSkeleton from '@/components/common/TableSkeleton.vue'
 import Button from '@/components/common/Button.vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { formatCurrency } from '@/utils/format'
 
+const authStore = useAuthStore()
 const transactionStore = useTransactionStore()
 const settingsStore = useSettingsStore()
 const addOpen = ref(false)
@@ -34,7 +36,7 @@ const total = computed(() => filteredExpenses.value.reduce((s, t) => s + t.amoun
       </p>
     </div>
 
-    <div class="card p-5 flex items-center justify-between bg-expense-light/40 dark:bg-expense/10 border-expense/20">
+    <div class="card p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between bg-expense-light/40 dark:bg-expense/10 border-expense/20">
       <div class="flex items-center gap-3">
         <span class="h-10 w-10 rounded-xl bg-expense-light dark:bg-expense/20 flex items-center justify-center">
           <TrendingDown
@@ -52,7 +54,8 @@ const total = computed(() => filteredExpenses.value.reduce((s, t) => s + t.amoun
         </div>
       </div>
       <Button
-        class="hidden sm:inline-flex"
+        v-if="authStore.canWrite('expenses')"
+        class="w-full justify-center sm:w-auto"
         @click="addOpen = true"
       >
         <Plus :size="16" /> Add Expense
@@ -69,9 +72,11 @@ const total = computed(() => filteredExpenses.value.reduce((s, t) => s + t.amoun
     <TransactionTable
       v-else
       :transactions="filteredExpenses"
+      module-key="expenses"
     />
 
     <TransactionModal
+      v-if="authStore.canWrite('expenses')"
       :open="addOpen"
       mode="create"
       forced-type="expense"

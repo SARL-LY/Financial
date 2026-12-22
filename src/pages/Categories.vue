@@ -8,10 +8,12 @@ import Button from '@/components/common/Button.vue'
 import Input from '@/components/common/Input.vue'
 import Select from '@/components/common/Select.vue'
 import CardGridSkeleton from '@/components/common/CardGridSkeleton.vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useCategoryStore } from '@/stores/categoryStore'
 import { useToastStore } from '@/stores/toastStore'
 import type { Category, TransactionType } from '@/types'
 
+const authStore = useAuthStore()
 const categoryStore = useCategoryStore()
 const toastStore = useToastStore()
 
@@ -113,6 +115,7 @@ function nextUnusedColor(type: TransactionType): string {
 }
 
 function openCreate() {
+  if (!authStore.canWrite('categories')) return
   editing.value = undefined
   form.name = ''
   form.type = activeTab.value
@@ -122,6 +125,7 @@ function openCreate() {
   formOpen.value = true
 }
 function openEdit(c: Category) {
+  if (!authStore.canWrite('categories')) return
   editing.value = c
   form.name = c.name
   form.type = c.type
@@ -132,6 +136,7 @@ function openEdit(c: Category) {
 }
 
 async function handleSubmit() {
+  if (!authStore.canWrite('categories')) return
   errors.name = ''
   if (!form.name.trim()) {
     errors.name = 'Category name is required.'
@@ -155,12 +160,13 @@ async function handleSubmit() {
 }
 
 function requestDelete(id: string) {
+  if (!authStore.canWrite('categories')) return
   deletingId.value = id
   deleteBlocked.value = false
 }
 
 async function confirmDelete() {
-  if (!deletingId.value) return
+  if (!deletingId.value || !authStore.canWrite('categories')) return
   deleting.value = true
   try {
     const ok = await categoryStore.remove(deletingId.value)
@@ -203,7 +209,7 @@ async function confirmDelete() {
           Income
         </button>
       </div>
-      <Button @click="openCreate"><Plus :size="16" /> New Category</Button>
+      <Button v-if="authStore.canWrite('categories')" @click="openCreate"><Plus :size="16" /> New Category</Button>
     </div>
 
     <CardGridSkeleton v-if="categoryStore.loading && !categoryStore.loaded" :cards="6" />
@@ -215,7 +221,7 @@ async function confirmDelete() {
           </span>
           <span class="font-medium text-ink-800 dark:text-ink-100 truncate">{{ c.name }}</span>
         </div>
-        <div class="flex gap-1 shrink-0">
+        <div v-if="authStore.canWrite('categories')" class="flex gap-1 shrink-0">
           <button class="p-1.5 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-700 text-ink-500" @click="openEdit(c)">
             <Pencil :size="14" />
           </button>
@@ -226,7 +232,12 @@ async function confirmDelete() {
       </div>
     </div>
 
-    <Modal :open="formOpen" :title="editing ? 'Edit Category' : 'New Category'" @close="formOpen = false">
+    <Modal
+      v-if="authStore.canWrite('categories')"
+      :open="formOpen"
+      :title="editing ? 'Edit Category' : 'New Category'"
+      @close="formOpen = false"
+    >
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <Input v-model="form.name" label="Category Name" placeholder="e.g. Subscriptions" :error="errors.name" />
         <Select
@@ -292,6 +303,7 @@ async function confirmDelete() {
     </Modal>
 
     <ConfirmDialog
+      v-if="authStore.canWrite('categories')"
       :open="!!deletingId && !deleteBlocked"
       :loading="deleting"
       message="This will permanently delete the category. This action cannot be undone."

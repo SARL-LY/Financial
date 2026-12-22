@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Sun, Moon, LogOut, Trash2 } from 'lucide-vue-next'
 import Input from '@/components/common/Input.vue'
@@ -17,6 +17,7 @@ const toastStore = useToastStore()
 const router = useRouter()
 
 const profile = reactive({ profileName: settingsStore.profileName })
+const canManageSettings = computed(() => authStore.canWrite('settings'))
 
 const currencyOptions = [
   { value: 'USD', label: 'USD - US Dollar' },
@@ -32,6 +33,7 @@ const dateFormatOptions = [
 ]
 
 async function saveProfile() {
+  if (!canManageSettings.value) return
   try {
     await settingsStore.update({ profileName: profile.profileName })
     toastStore.success('Profile updated successfully.')
@@ -41,6 +43,7 @@ async function saveProfile() {
 }
 
 async function updateCurrency(value: string) {
+  if (!canManageSettings.value) return
   try {
     await settingsStore.update({ currency: value })
     toastStore.success('Currency preference saved.')
@@ -49,6 +52,7 @@ async function updateCurrency(value: string) {
   }
 }
 async function updateDateFormat(value: string) {
+  if (!canManageSettings.value) return
   try {
     await settingsStore.update({ dateFormat: value })
     toastStore.success('Date format saved.')
@@ -98,6 +102,14 @@ async function confirmDeleteAccount() {
       <h2 class="font-display text-xl font-semibold text-ink-900 dark:text-ink-50">Account Settings</h2>
       <p class="text-sm text-ink-500 dark:text-ink-400 mt-0.5">Manage your account, preferences, and financial application settings.</p>
     </div>
+
+    <fieldset :disabled="!canManageSettings" class="m-0 min-w-0 space-y-6 border-0 p-0">
+      <div
+        v-if="!canManageSettings"
+        class="rounded-xl border border-ink-100 bg-ink-50 p-3 text-sm text-ink-600 dark:border-ink-800 dark:bg-ink-800/60 dark:text-ink-300"
+      >
+        Your account has view-only access to Settings. Changes are disabled.
+      </div>
 
     <div class="card p-6">
       <h3 class="font-display text-base font-semibold text-ink-900 dark:text-ink-50 mb-4">Profile</h3>
@@ -176,6 +188,7 @@ async function confirmDeleteAccount() {
         </label>
       </div>
     </div>
+    </fieldset>
 
     <div class="card p-6">
       <h3 class="font-display text-base font-semibold text-ink-900 dark:text-ink-50 mb-4">Session</h3>

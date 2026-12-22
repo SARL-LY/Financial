@@ -1,14 +1,28 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
-import { Bell, Menu, PanelLeftClose, PanelLeft, Moon, Sun, User } from 'lucide-vue-next'
+import { RouterLink, useRouter } from 'vue-router'
+import { Bell, Menu, Moon, Sun, User, LogOut } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { useToastStore } from '@/stores/toastStore'
 
 defineProps<{ collapsed: boolean }>()
 const emit = defineEmits<{ 'toggle-collapse': []; 'open-mobile-menu': [] }>()
 
-const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
+const toastStore = useToastStore()
+
+async function handleSignOut() {
+  try {
+    await authStore.signOut()
+    toastStore.success('Signed out successfully.')
+    router.replace('/login')
+  } catch {
+    toastStore.error('Could not sign out.')
+  }
+}
 
 const profileInitials = computed(() => {
   const name = settingsStore.profileName?.trim() || 'User'
@@ -39,6 +53,7 @@ const profileInitials = computed(() => {
 
     <div class="flex items-center gap-2">
       <button
+        v-if="authStore.canWrite('settings')"
         class="p-2 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-800 text-ink-600 dark:text-ink-300"
         aria-label="Toggle theme"
         @click="settingsStore.toggleTheme()"
@@ -55,7 +70,18 @@ const profileInitials = computed(() => {
         <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-expense ring-2 ring-white dark:ring-ink-900" />
       </button>
 
+      <button
+        class="p-2 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-800 text-ink-600 dark:text-ink-300"
+        aria-label="Sign out"
+        title="Sign out"
+        :disabled="authStore.loading"
+        @click="handleSignOut"
+      >
+        <LogOut :size="18" />
+      </button>
+
       <RouterLink
+        v-if="authStore.canAccess('settings')"
         to="/settings"
         class="flex items-center gap-2 rounded-full border border-ink-200 dark:border-ink-800 bg-white/80 dark:bg-ink-900/60 px-2 py-1.5 hover:bg-ink-50 dark:hover:bg-ink-800 transition-colors"
         aria-label="View profile"

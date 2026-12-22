@@ -1,5 +1,15 @@
 import type { User } from '@supabase/supabase-js'
-import type { ActivityLog, AppSettings, Budget, Category, Transaction, UserRecord, UserRole } from '@/types'
+import type {
+  ActivityLog,
+  AppSettings,
+  Budget,
+  Category,
+  Transaction,
+  UserPermissions,
+  UserRecord,
+  UserRole,
+} from '@/types'
+import { MODULE_KEYS, createDefaultPermissions, normalizePermissions } from '@/config/permissions'
 import { supabase } from './supabaseClient'
 
 // Keep the service module as the shared import surface for existing callers.
@@ -80,6 +90,12 @@ export interface ActivityLogRow {
   entity_id: string | null
   metadata: Record<string, unknown> | null
   created_at: string
+}
+
+export interface UserPermissionRow {
+  user_id: string
+  module: string
+  level: string
 }
 
 const amount = (value: number | string) => Number(value)
@@ -260,7 +276,11 @@ export async function ensureDefaultProfileAndCategories(user: User, defaultCateg
 
 // ---- Role & activity logging -------------------------------------------------
 
-export function fromUserRow(row: UserRow, email = ''): UserRecord {
+export function fromUserRow(
+  row: UserRow,
+  email = '',
+  permissions?: Partial<Record<string, string>> | null,
+): UserRecord {
   return {
     id: row.id,
     fullName: row.full_name ?? '',
@@ -269,6 +289,9 @@ export function fromUserRow(row: UserRow, email = ''): UserRecord {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     email,
+    // Admins always have full access, regardless of any saved rows.
+    permissions:
+      row.role === 'admin' ? createDefaultPermissions() : normalizePermissions(permissions),
   }
 }
 
@@ -324,11 +347,74 @@ export async function logActivity(input: {
   }
 }
 
-/** Admin: list all users. */
+/** Reads the current user's effective module permissions. */
+export async function fetchMyPermissions(): Promise<UserPermissions> {
+  const user = (await supabase.auth.getUser()).data.user
+  if (!user) return createDefaultPermissions()
+
+  const { data, error } = await supabase
+    .from('user_permissions')
+    .select('module, level')
+    .eq('user_id', user.id)
+
+  if (error || !data) return createDefaultPermissions()
+  return normalizePermissions(
+    Object.fromEntries((data as Pick<UserPermissionRow, 'module' | 'level'>[]).map((row) => [row.module, row.level])),
+  )
+}
+
+/** Admin: reads a single user's effective permission map. */
+export async function getUserPermissions(userId: string): Promise<UserPermissions> {
+  const { data, error } = await supabase
+    .from('user_permissions')
+    .select('module, level')
+    .eq('user_id', userId)
+
+  if (error) throw error
+  return normalizePermissions(
+    Object.fromEntries((data ?? []).map((row: Pick<UserPermissionRow, 'module' | 'level'>) => [row.module, row.level])),
+  )
+}
+
+/** Admin: replaces a user's module permission matrix. */
+export async function updateUserPermissions(
+  userId: string,
+  permissions: Partial<Record<string, string>>,
+): Promise<UserPermissions> {
+  const normalized = normalizePermissions(permissions)
+  const rows = MODULE_KEYS.map((module) => ({
+    user_id: userId,
+    module,
+    level: normalized[module],
+  }))
+
+  const { error } = await supabase
+    .from('user_permissions')
+    .upsert(rows, { onConflict: 'user_id,module' })
+
+  if (error) throw error
+  return normalized
+}
+
+/** Admin: list all users, including their effective permissions. */
 export async function listUsers(): Promise<UserRecord[]> {
   const { data, error } = await supabase.from('users').select('*').order('created_at', { ascending: false })
   if (error) throw error
-  return (data ?? []).map((row: UserRow) => fromUserRow(row, row.email ?? ''))
+
+  const rows = (data ?? []) as UserRow[]
+  const permissionsByUser = new Map<string, Record<string, string>>()
+
+  const { data: permissionRows } = await supabase
+    .from('user_permissions')
+    .select('user_id, module, level')
+
+  for (const permission of (permissionRows ?? []) as UserPermissionRow[]) {
+    const current = permissionsByUser.get(permission.user_id) ?? {}
+    current[permission.module] = permission.level
+    permissionsByUser.set(permission.user_id, current)
+  }
+
+  return rows.map((row) => fromUserRow(row, row.email ?? '', permissionsByUser.get(row.id)))
 }
 
 /** Admin: update a user's role and/or active status. */
