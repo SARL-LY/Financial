@@ -1,11 +1,37 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Shield, ShieldOff, Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Shield, ShieldOff, Pencil, Trash2, KeyRound, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import type { UserRecord } from '@/types'
 import EmptyState from '@/components/common/EmptyState.vue'
 
 const props = defineProps<{ users: UserRecord[]; currentUserId: string | null }>()
-const emit = defineEmits<{ edit: [user: UserRecord]; delete: [user: UserRecord] }>()
+const emit = defineEmits<{
+  edit: [user: UserRecord]
+  delete: [user: UserRecord]
+  permissions: [user: UserRecord]
+}>()
+
+function permissionSummary(user: UserRecord) {
+  const levels = Object.values(user.permissions)
+  const total = levels.length
+  const full = levels.filter((level) => level === 'full').length
+  const view = levels.filter((level) => level === 'view').length
+  const enabled = levels.filter((level) => level !== 'none').length
+
+  if (user.role === 'admin' || full === total) {
+    return { label: 'All modules', tone: 'full' as const }
+  }
+  if (enabled === 0) {
+    return { label: 'No access', tone: 'none' as const }
+  }
+  if (view === total) {
+    return { label: 'View only', tone: 'partial' as const }
+  }
+  if (view === enabled) {
+    return { label: `${enabled} of ${total} (view)`, tone: 'partial' as const }
+  }
+  return { label: `${enabled} of ${total} modules`, tone: 'partial' as const }
+}
 
 const page = ref(1)
 const pageSize = 10
@@ -44,6 +70,7 @@ function formatDate(iso: string) {
               <th class="px-5 py-3 font-medium">User</th>
               <th class="px-5 py-3 font-medium">Role</th>
               <th class="px-5 py-3 font-medium">Status</th>
+              <th class="px-5 py-3 font-medium hidden lg:table-cell">Permissions</th>
               <th class="px-5 py-3 font-medium hidden md:table-cell">Joined</th>
               <th class="px-5 py-3 font-medium text-right">Actions</th>
             </tr>
@@ -88,11 +115,31 @@ function formatDate(iso: string) {
                   {{ u.isActive ? 'Active' : 'Inactive' }}
                 </span>
               </td>
+              <td class="px-5 py-3 hidden lg:table-cell">
+                <span
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
+                  :class="{
+                    'bg-income-light text-income-dark dark:bg-income/15 dark:text-income': permissionSummary(u).tone === 'full',
+                    'bg-expense-light text-expense-dark dark:bg-expense/15 dark:text-expense': permissionSummary(u).tone === 'none',
+                    'bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300': permissionSummary(u).tone === 'partial',
+                  }"
+                >
+                  {{ permissionSummary(u).label }}
+                </span>
+              </td>
               <td class="px-5 py-3 hidden md:table-cell text-ink-500 dark:text-ink-400">
                 {{ formatDate(u.createdAt) }}
               </td>
               <td class="px-5 py-3 text-right">
                 <div class="flex items-center justify-end gap-1">
+                  <button
+                    class="p-1.5 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-700 text-ink-500 hover:text-ink-700 dark:hover:text-ink-200"
+                    aria-label="Manage permissions"
+                    title="Manage permissions"
+                    @click="emit('permissions', u)"
+                  >
+                    <KeyRound :size="15" />
+                  </button>
                   <button
                     class="p-1.5 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-700 text-ink-500 hover:text-ink-700 dark:hover:text-ink-200"
                     aria-label="Edit user"

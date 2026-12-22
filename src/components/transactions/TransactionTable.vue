@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import type { Transaction } from '@/types'
+import type { ModuleKey, Transaction } from '@/types'
+import { useAuthStore } from '@/stores/authStore'
 import { useCategoryStore } from '@/stores/categoryStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { useToastStore } from '@/stores/toastStore'
@@ -11,8 +12,9 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import TransactionModal from './TransactionModal.vue'
 
-const props = defineProps<{ transactions: Transaction[] }>()
+const props = defineProps<{ transactions: Transaction[]; moduleKey: ModuleKey }>()
 
+const authStore = useAuthStore()
 const categoryStore = useCategoryStore()
 const transactionStore = useTransactionStore()
 const toastStore = useToastStore()
@@ -40,12 +42,13 @@ const deletingId = ref<string | null>(null)
 const deleting = ref(false)
 
 function openEdit(t: Transaction) {
+  if (!authStore.canWrite(props.moduleKey)) return
   editing.value = t
   editOpen.value = true
 }
 
 async function confirmDelete() {
-  if (!deletingId.value) return
+  if (!deletingId.value || !authStore.canWrite(props.moduleKey)) return
   deleting.value = true
   try {
     await transactionStore.remove(deletingId.value)
@@ -72,7 +75,7 @@ async function confirmDelete() {
               <th class="px-5 py-3 font-medium">Category</th>
               <th class="px-5 py-3 font-medium hidden sm:table-cell">Payment</th>
               <th class="px-5 py-3 font-medium text-right">Amount</th>
-              <th class="px-5 py-3 font-medium text-right">Actions</th>
+              <th v-if="authStore.canWrite(moduleKey)" class="px-5 py-3 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ink-100 dark:divide-ink-800">
@@ -94,7 +97,7 @@ async function confirmDelete() {
               <td class="px-5 py-3 text-right font-mono tabular-nums font-semibold" :class="t.type === 'income' ? 'text-income' : 'text-expense'">
                 {{ t.type === 'income' ? '+' : '-' }}{{ formatCurrency(t.amount, settingsStore.currency) }}
               </td>
-              <td class="px-5 py-3">
+              <td v-if="authStore.canWrite(moduleKey)" class="px-5 py-3">
                 <div class="flex justify-end gap-1">
                   <button class="p-1.5 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-700 text-ink-500" aria-label="Edit" @click="openEdit(t)">
                     <Pencil :size="15" />
@@ -125,8 +128,15 @@ async function confirmDelete() {
       </div>
     </template>
 
-    <TransactionModal :open="editOpen" mode="edit" :transaction="editing" @close="editOpen = false" />
+    <TransactionModal
+      v-if="authStore.canWrite(moduleKey)"
+      :open="editOpen"
+      mode="edit"
+      :transaction="editing"
+      @close="editOpen = false"
+    />
     <ConfirmDialog
+      v-if="authStore.canWrite(moduleKey)"
       :open="!!deletingId"
       :loading="deleting"
       message="This will permanently delete the transaction. This action cannot be undone."

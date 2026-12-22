@@ -29,6 +29,7 @@ const actionLabels: Record<string, { label: string; kind: 'auth' | 'data' }> = {
   'theme.toggle': { label: 'Changed theme', kind: 'data' },
   'user.role_update': { label: 'Changed user role', kind: 'data' },
   'user.status_update': { label: 'Changed user status', kind: 'data' },
+  'user.permissions_update': { label: 'Changed user permissions', kind: 'data' },
 }
 
 function actionInfo(action: string) {

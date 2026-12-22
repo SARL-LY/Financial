@@ -1,14 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Users, Activity as ActivityIcon, RefreshCw } from 'lucide-vue-next'
-import type { ActivityLog, UserRecord } from '@/types'
-import { listActivity, listUsers, logActivity, updateUser, deleteUser, fetchMyRole } from '@/services/supabase'
+import type { ActivityLog, UserPermissions, UserRecord } from '@/types'
+import {
+  listActivity,
+  listUsers,
+  logActivity,
+  updateUser,
+  updateUserPermissions,
+  deleteUser,
+  fetchMyPermissions,
+  fetchMyRole,
+} from '@/services/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import AdminUsersTable from '@/components/admin/AdminUsersTable.vue'
 import AdminActivityTable from '@/components/admin/AdminActivityTable.vue'
 import UserEditModal from '@/components/admin/UserEditModal.vue'
+import UserPermissionsModal from '@/components/admin/UserPermissionsModal.vue'
 import TableSkeleton from '@/components/common/TableSkeleton.vue'
 import Modal from '@/components/common/Modal.vue'
 import Button from '@/components/common/Button.vue'
@@ -26,6 +36,9 @@ const editOpen = ref(false)
 const deleting = ref<UserRecord | null>(null)
 const deleteOpen = ref(false)
 const deletingUser = ref(false)
+const permissionsUser = ref<UserRecord | null>(null)
+const permissionsOpen = ref(false)
+const savingPermissions = ref(false)
 
 const tabs = [
   { key: 'users' as const, label: 'Users', icon: Users },
@@ -55,6 +68,36 @@ function openEdit(user: UserRecord) {
 function openDelete(user: UserRecord) {
   deleting.value = user
   deleteOpen.value = true
+}
+
+function openPermissions(user: UserRecord) {
+  permissionsUser.value = user
+  permissionsOpen.value = true
+}
+
+async function savePermissions(permissions: UserPermissions) {
+  const user = permissionsUser.value
+  if (!user) return
+
+  savingPermissions.value = true
+  try {
+    const updated = await updateUserPermissions(user.id, permissions)
+    users.value = users.value.map((u) => (u.id === user.id ? { ...u, permissions: updated } : u))
+    await logActivity({
+      action: 'user.permissions_update',
+      entityType: 'user',
+      entityId: user.id,
+      metadata: { targetEmail: user.email, targetName: user.fullName, permissions: updated },
+    })
+    toastStore.success(`Permissions updated for ${user.email}.`)
+    permissionsOpen.value = false
+    permissionsUser.value = null
+    activities.value = await listActivity()
+  } catch {
+    toastStore.error('Could not update permissions. Make sure the user_permissions migration has been applied.')
+  } finally {
+    savingPermissions.value = false
+  }
 }
 
 async function confirmDelete() {
@@ -101,7 +144,7 @@ async function saveUser(payload: { role: UserRecord['role']; isActive: boolean }
       is_active: payload.isActive,
     })
 
-    users.value = users.value.map((u) => (u.id === updated.id ? updated : u))
+    users.value = users.value.map((u) => (u.id === updated.id ? { ...updated, permissions: u.permissions } : u))
 
     if (user.role !== payload.role) {
       await logActivity({
@@ -145,6 +188,7 @@ async function cannotDemote(userId: string, role: UserRecord['role']): Promise<b
 
 async function refreshRoleAndSettings() {
   authStore.role = await fetchMyRole()
+  authStore.permissions = await fetchMyPermissions()
   if (authStore.role !== 'admin') {
     toastStore.success('Your role was updated. Redirecting…')
     setTimeout(() => window.location.assign('/dashboard'), 800)
@@ -204,6 +248,7 @@ const activeCount = computed(() => users.value.filter((u) => u.isActive).length)
         :current-user-id="authStore.user?.id ?? null"
         @edit="openEdit"
         @delete="openDelete"
+        @permissions="openPermissions"
       />
       <AdminActivityTable v-else :activities="activities" />
     </div>
@@ -213,6 +258,14 @@ const activeCount = computed(() => users.value.filter((u) => u.isActive).length)
       :user="editing"
       @save="saveUser"
       @close="editOpen = false"
+    />
+
+    <UserPermissionsModal
+      :open="permissionsOpen"
+      :user="permissionsUser"
+      :saving="savingPermissions"
+      @save="savePermissions"
+      @close="permissionsOpen = false"
     />
 
     <Modal :open="deleteOpen" title="Delete User" @close="deleteOpen = false">

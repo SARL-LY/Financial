@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import type { BudgetProgress } from '@/stores/budgetStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useCategoryStore } from '@/stores/categoryStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { formatCurrency } from '@/utils/format'
@@ -8,6 +9,7 @@ import { formatCurrency } from '@/utils/format'
 const props = defineProps<{ budget: BudgetProgress }>()
 defineEmits<{ edit: []; delete: [] }>()
 
+const authStore = useAuthStore()
 const categoryStore = useCategoryStore()
 const settingsStore = useSettingsStore()
 const category = categoryStore.byId(props.budget.categoryId)
@@ -22,7 +24,7 @@ const category = categoryStore.byId(props.budget.categoryId)
         </span>
         <h3 class="font-medium text-ink-800 dark:text-ink-100">{{ category?.name || 'Unknown' }}</h3>
       </div>
-      <div class="flex gap-1">
+      <div v-if="authStore.canWrite('budgets')" class="flex gap-1">
         <button class="p-1.5 rounded-lg hover:bg-ink-100 dark:hover:bg-ink-700 text-ink-500" @click="$emit('edit')">
           <Pencil :size="14" />
         </button>

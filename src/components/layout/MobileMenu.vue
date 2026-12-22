@@ -1,19 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import {
-  LayoutDashboard,
-  ArrowLeftRight,
-  TrendingUp,
-  TrendingDown,
-  PiggyBank,
-  BarChart3,
-  Tags,
-  Settings as SettingsIcon,
-  ShieldCheck,
-  X,
-  DollarSign,
-} from 'lucide-vue-next'
+import { ShieldCheck, X, DollarSign } from 'lucide-vue-next'
+import { MODULES } from '@/config/modules'
 import { useAuthStore } from '@/stores/authStore'
 
 defineProps<{ open: boolean }>()
@@ -22,19 +11,12 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 const nav = computed(() => {
-  const items = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-    { to: '/income', label: 'Income', icon: TrendingUp },
-    { to: '/expenses', label: 'Expenses', icon: TrendingDown },
-    { to: '/budgets', label: 'Budgets', icon: PiggyBank },
-    { to: '/reports', label: 'Reports', icon: BarChart3 },
-    { to: '/categories', label: 'Categories', icon: Tags },
-  ]
+  const items = MODULES
+    .filter((module) => authStore.canAccess(module.key))
+    .map((module) => ({ to: module.route, label: module.label, icon: module.icon }))
   if (authStore.isAdmin) {
     items.push({ to: '/admin', label: 'User Management', icon: ShieldCheck })
   }
-  items.push({ to: '/settings', label: 'Settings', icon: SettingsIcon })
   return items
 })
 

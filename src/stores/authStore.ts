@@ -1,8 +1,17 @@
 import { defineStore } from 'pinia'
 import type { Session, User } from '@supabase/supabase-js'
-import type { UserRole } from '@/types'
+import type { ModuleKey, UserPermissions, UserRole } from '@/types'
 import { categories as defaultCategories } from '@/data/categories'
-import { supabase, ensureDefaultProfileAndCategories, fetchMyRole, isCurrentUserActive, logActivity, syncUserEmail } from '@/services/supabase'
+import { createDefaultPermissions } from '@/config/permissions'
+import {
+  supabase,
+  ensureDefaultProfileAndCategories,
+  fetchMyPermissions,
+  fetchMyRole,
+  isCurrentUserActive,
+  logActivity,
+  syncUserEmail,
+} from '@/services/supabase'
 import { useBudgetStore } from './budgetStore'
 import { useCategoryStore } from './categoryStore'
 import { useSettingsStore } from './settingsStore'
@@ -24,6 +33,7 @@ async function syncUserData(user: User) {
 
   const authStore = useAuthStore()
   authStore.role = await fetchMyRole()
+  authStore.permissions = await fetchMyPermissions()
 
   const active = await isCurrentUserActive()
   if (!active) {
@@ -34,7 +44,9 @@ async function syncUserData(user: User) {
 }
 
 function clearAppState() {
+  const authStore = useAuthStore()
   const settingsStore = useSettingsStore()
+  authStore.permissions = createDefaultPermissions()
   useTransactionStore().$reset()
   useCategoryStore().$reset()
   useBudgetStore().$reset()
@@ -47,6 +59,7 @@ export const useAuthStore = defineStore('auth', {
     session: null as Session | null,
     user: null as User | null,
     role: 'user' as UserRole,
+    permissions: createDefaultPermissions() as UserPermissions,
     loading: false,
     initialized: false,
     error: '' as string,
@@ -54,6 +67,10 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthenticated: (state) => Boolean(state.user),
     isAdmin: (state) => state.role === 'admin',
+    canAccess: (state) => (module: ModuleKey) =>
+      state.role === 'admin' || (state.permissions[module] ?? 'full') !== 'none',
+    canWrite: (state) => (module: ModuleKey) =>
+      state.role === 'admin' || (state.permissions[module] ?? 'full') === 'full',
   },
   actions: {
     async initialize() {

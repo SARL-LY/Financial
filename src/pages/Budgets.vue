@@ -8,12 +8,14 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import CardGridSkeleton from '@/components/common/CardGridSkeleton.vue'
 import Button from '@/components/common/Button.vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useBudgetStore } from '@/stores/budgetStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { useToastStore } from '@/stores/toastStore'
 import { formatMonthLabel, shiftMonthKey } from '@/utils/format'
 import type { Budget } from '@/types'
 
+const authStore = useAuthStore()
 const budgetStore = useBudgetStore()
 const transactionStore = useTransactionStore()
 const toastStore = useToastStore()
@@ -29,10 +31,12 @@ onMounted(() => {
 })
 
 function openCreate() {
+  if (!authStore.canWrite('budgets')) return
   editing.value = undefined
   formOpen.value = true
 }
 function openEdit(b: Budget) {
+  if (!authStore.canWrite('budgets')) return
   editing.value = b
   formOpen.value = true
 }
@@ -56,7 +60,7 @@ async function handleSubmit(payload: Omit<Budget, 'id'>) {
 }
 
 async function confirmDelete() {
-  if (!deletingId.value) return
+  if (!deletingId.value || !authStore.canWrite('budgets')) return
   deleting.value = true
   try {
     await budgetStore.remove(deletingId.value)
@@ -89,7 +93,7 @@ async function confirmDelete() {
           <ChevronRight :size="18" />
         </button>
       </div>
-      <Button @click="openCreate">
+      <Button v-if="authStore.canWrite('budgets')" @click="openCreate">
         <Plus :size="16" /> New Budget
       </Button>
     </div>
@@ -100,7 +104,7 @@ async function confirmDelete() {
       title="No budgets for this month"
       description="Create a budget to start tracking your spending by category."
     >
-      <template #action>
+      <template v-if="authStore.canWrite('budgets')" #action>
         <Button @click="openCreate"><Plus :size="16" /> New Budget</Button>
       </template>
     </EmptyState>
@@ -114,11 +118,17 @@ async function confirmDelete() {
       />
     </div>
 
-    <Modal :open="formOpen" :title="editing ? 'Edit Budget' : 'New Budget'" @close="formOpen = false">
+    <Modal
+      v-if="authStore.canWrite('budgets')"
+      :open="formOpen"
+      :title="editing ? 'Edit Budget' : 'New Budget'"
+      @close="formOpen = false"
+    >
       <BudgetForm :key="editing?.id || 'new'" :initial="editing" :saving="saving" @submit="handleSubmit" @cancel="formOpen = false" />
     </Modal>
 
     <ConfirmDialog
+      v-if="authStore.canWrite('budgets')"
       :open="!!deletingId"
       :loading="deleting"
       message="This will permanently delete the budget. This action cannot be undone."

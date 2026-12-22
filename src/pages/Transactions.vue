@@ -6,8 +6,10 @@ import TransactionTable from '@/components/transactions/TransactionTable.vue'
 import TransactionModal from '@/components/transactions/TransactionModal.vue'
 import TableSkeleton from '@/components/common/TableSkeleton.vue'
 import Button from '@/components/common/Button.vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 
+const authStore = useAuthStore()
 const transactionStore = useTransactionStore()
 const addOpen = ref(false)
 
@@ -18,7 +20,7 @@ onMounted(() => {
 
 <template>
   <div class="space-y-5">
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div>
         <h2 class="font-display text-xl font-semibold text-ink-900 dark:text-ink-50">
           Transaction Overview
@@ -31,7 +33,8 @@ onMounted(() => {
         </p>
       </div>
       <Button
-        class="hidden sm:inline-flex"
+        v-if="authStore.canWrite('transactions')"
+        class="w-full justify-center sm:w-auto"
         @click="addOpen = true"
       >
         <Plus :size="16" /> Add Transaction
@@ -47,9 +50,11 @@ onMounted(() => {
     <TransactionTable
       v-else
       :transactions="transactionStore.filtered"
+      module-key="transactions"
     />
 
     <TransactionModal
+      v-if="authStore.canWrite('transactions')"
       :open="addOpen"
       mode="create"
       @close="addOpen = false"

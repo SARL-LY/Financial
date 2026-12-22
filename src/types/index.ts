@@ -74,6 +74,20 @@ export interface AppSettings {
 
 export type UserRole = 'user' | 'admin'
 
+export type PermissionLevel = 'none' | 'view' | 'full'
+
+export type ModuleKey =
+  | 'dashboard'
+  | 'transactions'
+  | 'income'
+  | 'expenses'
+  | 'budgets'
+  | 'reports'
+  | 'categories'
+  | 'settings'
+
+export type UserPermissions = Record<ModuleKey, PermissionLevel>
+
 export interface UserRecord {
   id: string
   fullName: string
@@ -82,6 +96,7 @@ export interface UserRecord {
   createdAt: string
   updatedAt: string
   email: string
+  permissions: UserPermissions
 }
 
 export interface ActivityLog {
